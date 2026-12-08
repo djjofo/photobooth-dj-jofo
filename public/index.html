@@ -1,1 +1,256 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Photobooth DJ Jofo</title>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; color: #fff; overflow: hidden; }
+    
+    .screen { position: relative; width: 100vw; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .hidden { display: none !important; }
 
+    video, #previewImg { width: 100%; height: 100%; object-fit: cover; }
+    video { transform: scaleX(-1); }
+
+    #captureBtn {
+      position: absolute; bottom: 40px; padding: 22px 45px; font-size: 26px; font-weight: bold;
+      background: #ff3b30; color: white; border: 4px solid white; border-radius: 50px; cursor: pointer;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    }
+
+    .controls {
+      position: absolute; bottom: 30px; display: flex; gap: 15px; flex-wrap: wrap; justify-content: center;
+      background: rgba(0,0,0,0.65); padding: 18px; border-radius: 20px; backdrop-filter: blur(8px);
+    }
+    .btn {
+      padding: 16px 24px; font-size: 19px; font-weight: 600; border: none; border-radius: 12px;
+      cursor: pointer; color: white; transition: transform 0.1s;
+    }
+    .btn:active { transform: scale(0.96); }
+    .btn-email { background: #007aff; }
+    .btn-messenger { background: #0084ff; }
+    .btn-live { background: #34c759; }
+    .btn-new { background: #ff9500; }
+
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex;
+      align-items: center; justify-content: center; z-index: 100;
+    }
+    .modal-box {
+      background: #1c1c1e; padding: 35px; border-radius: 24px; text-align: center;
+      max-width: 450px; width: 90%; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+    }
+    .modal-box h2 { margin-top: 0; font-size: 26px; }
+    #qrcode { background: white; padding: 15px; border-radius: 12px; display: inline-block; margin: 15px 0; }
+    input[type="email"] {
+      width: 100%; padding: 15px; font-size: 20px; border-radius: 10px; border: none; margin: 15px 0;
+    }
+    .modal-actions { display: flex; gap: 15px; justify-content: center; margin-top: 20px; }
+  </style>
+</head>
+<body>
+
+  <div id="cameraScreen" class="screen">
+    <video id="video" autoplay playsinline></video>
+    <button id="captureBtn">📸 Prendre la photo</button>
+  </div>
+
+  <div id="shareScreen" class="screen hidden">
+    <img id="previewImg" alt="Aperçu">
+    <div class="controls">
+      <button class="btn btn-email" onclick="openEmailModal()">✉️ Courriel</button>
+      <button class="btn btn-messenger" onclick="openQrModal('messenger')">💬 Messenger</button>
+      <button class="btn btn-live" onclick="openQrModal('live')">📺 Diffusion Live</button>
+      <button class="btn btn-new" onclick="resetBooth()">🔄 Prendre une nouvelle photo</button>
+    </div>
+  </div>
+
+  <div id="qrModal" class="modal hidden" onclick="closeModals()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <h2 id="qrTitle">Scannez le code QR</h2>
+      <div id="qrcode"></div>
+      <p id="qrDesc" style="color: #aaa; font-size: 16px;"></p>
+      <button class="btn btn-new" onclick="closeModals()">Fermer</button>
+    </div>
+  </div>
+
+  <div id="emailModal" class="modal hidden" onclick="closeModals()">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <h2>Recevoir par courriel</h2>
+      <input type="email" id="emailInput" placeholder="exemple@courriel.com">
+      <p id="emailStatus" style="color: #34c759; font-weight: bold;"></p>
+      <div class="modal-actions">
+        <button class="btn btn-email" onclick="sendEmail()">Envoyer</button>
+        <button class="btn" style="background:#555;" onclick="closeModals()">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="timeoutModal" class="modal hidden">
+    <div class="modal-box">
+      <h2>Séance terminée ?</h2>
+      <p style="color: #ccc;">L'écran va se réinitialiser automatiquement dans 15 secondes.</p>
+      <div class="modal-actions">
+        <button class="btn btn-live" style="padding: 20px 40px; font-size: 22px;" onclick="resetBooth()">Oui</button>
+        <button class="btn btn-email" style="padding: 20px 40px; font-size: 22px;" onclick="continueSession()">Non</button>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="canvas" class="hidden"></canvas>
+
+  <script>
+    const LIVE_STREAM_URL = "https://onrender.com";
+
+    let currentPhotoUrl = "";
+    let currentFilename = "";
+    let idleTimer = null;
+    let confirmTimer = null;
+
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+
+    async function initCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+          video: { facingMode: "user", width: { ideal: 1920 }, height: { ideal: 1080 } }, 
+          audio: false 
+        });
+        video.srcObject = stream;
+      } catch (err) {
+        alert("Impossible d'accéder à la caméra. Vérifiez les permissions du navigateur.");
+      }
+    }
+
+    document.getElementById('captureBtn').addEventListener('click', async () => {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      document.getElementById('previewImg').src = dataUrl;
+
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('fr-CA') + '_' + now.toTimeString().slice(0,8).replace(/:/g, 'h').replace('h', 'h').replace(/h(\d{2})$/, 'm$1s');
+      const link = document.createElement('a');
+      link.download = `photobooth_${dateStr}.jpg`;
+      link.href = dataUrl;
+      link.click();
+
+      document.getElementById('cameraScreen').classList.add('hidden');
+      document.getElementById('shareScreen').classList.remove('hidden');
+      startIdleTimer();
+
+      try {
+        const res = await fetch('/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: dataUrl })
+        });
+        const data = await res.json();
+        currentPhotoUrl = data.url;
+        currentFilename = data.filename;
+      } catch (e) {
+        console.error("Erreur upload Render:", e);
+      }
+    });
+
+    function openQrModal(type) {
+      resetIdleTimer();
+      const qrContainer = document.getElementById('qrcode');
+      qrContainer.innerHTML = "";
+      
+      let targetUrl = "";
+      if (type === 'messenger') {
+        document.getElementById('qrTitle').innerText = "Partager sur Messenger";
+        document.getElementById('qrDesc').innerText = "Scannez avec l'appareil photo de votre téléphone.";
+        targetUrl = `fb-messenger://share/?link=${encodeURIComponent(currentPhotoUrl)}`;
+      } else {
+        document.getElementById('qrTitle').innerText = "Diffusion Live";
+        document.getElementById('qrDesc').innerText = "Scannez pour accéder au mur d'images en direct.";
+        targetUrl = LIVE_STREAM_URL;
+      }
+
+      new QRCode(qrContainer, { text: targetUrl, width: 220, height: 220 });
+      document.getElementById('qrModal').classList.remove('hidden');
+    }
+
+    function openEmailModal() {
+      resetIdleTimer();
+      document.getElementById('emailInput').value = "";
+      document.getElementById('emailStatus').innerText = "";
+      document.getElementById('emailModal').classList.remove('hidden');
+    }
+
+    async function sendEmail() {
+      resetIdleTimer();
+      const email = document.getElementById('emailInput').value;
+      const status = document.getElementById('emailStatus');
+      if (!email) return;
+
+      status.innerText = "Envoi en cours...";
+      const res = await fetch('/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, filename: currentFilename })
+      });
+
+      if (res.ok) {
+        status.innerText = "✅ Courriel envoyé !";
+        setTimeout(closeModals, 1500);
+      } else {
+        status.innerText = "❌ Erreur lors de l'envoi.";
+      }
+    }
+
+    function closeModals() {
+      resetIdleTimer();
+      document.getElementById('qrModal').classList.add('hidden');
+      document.getElementById('emailModal').classList.add('hidden');
+    }
+
+    function startIdleTimer() {
+      clearTimeout(idleTimer);
+      clearTimeout(confirmTimer);
+      idleTimer = setTimeout(() => {
+        document.getElementById('timeoutModal').classList.remove('hidden');
+        confirmTimer = setTimeout(resetBooth, 15000);
+      }, 60000);
+    }
+
+    function resetIdleTimer() {
+      if (!document.getElementById('shareScreen').classList.contains('hidden')) {
+        startIdleTimer();
+      }
+    }
+
+    function continueSession() {
+      document.getElementById('timeoutModal').classList.add('hidden');
+      startIdleTimer();
+    }
+
+    function resetBooth() {
+      clearTimeout(idleTimer);
+      clearTimeout(confirmTimer);
+      closeModals();
+      document.getElementById('timeoutModal').classList.add('hidden');
+      document.getElementById('shareScreen').classList.add('hidden');
+      document.getElementById('cameraScreen').classList.remove('hidden');
+      currentPhotoUrl = "";
+      currentFilename = "";
+    }
+
+    document.addEventListener('touchstart', resetIdleTimer);
+    document.addEventListener('click', resetIdleTimer);
+
+    initCamera();
+  </script>
+</body>
+</html>
