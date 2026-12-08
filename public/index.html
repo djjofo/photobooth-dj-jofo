@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Photobooth DJ Jofo</title>
-  <script src="https://cloudflare.com"></script>
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
     body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; color: #fff; overflow: hidden; }
@@ -15,15 +14,21 @@
     video, #previewImg { width: 100%; height: 100%; object-fit: cover; }
     video { transform: scaleX(-1); }
 
+    /* Aperçu du logo en direct en bas à droite de la caméra */
+    #liveLogo {
+      position: absolute; bottom: 25px; right: 25px; width: 140px; height: auto;
+      pointer-events: none; z-index: 10; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.6));
+    }
+
     #captureBtn {
       position: absolute; bottom: 40px; padding: 22px 45px; font-size: 26px; font-weight: bold;
       background: #ff3b30; color: white; border: 4px solid white; border-radius: 50px; cursor: pointer;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5); z-index: 20;
     }
 
     .controls {
       position: absolute; bottom: 30px; display: flex; gap: 15px; flex-wrap: wrap; justify-content: center;
-      background: rgba(0,0,0,0.65); padding: 18px; border-radius: 20px; backdrop-filter: blur(8px);
+      background: rgba(0,0,0,0.65); padding: 18px; border-radius: 20px; backdrop-filter: blur(8px); z-index: 20;
     }
     .btn {
       padding: 16px 24px; font-size: 19px; font-weight: 600; border: none; border-radius: 12px;
@@ -50,9 +55,10 @@
 </head>
 <body>
 
-  <!-- ÉCRAN 1 : CAMÉRA -->
+  <!-- ÉCRAN 1 : CAMÉRA + LOGO -->
   <div id="cameraScreen" class="screen">
     <video id="video" autoplay playsinline></video>
+    <img id="liveLogo" src="/logo.png" alt="Logo DJ Jofo">
     <button id="captureBtn">📸 Prendre la photo</button>
   </div>
 
@@ -100,6 +106,7 @@
 
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
+    const logoImg = document.getElementById('liveLogo');
 
     async function initCamera() {
       try {
@@ -118,14 +125,31 @@
       canvas.height = video.videoHeight;
       const ctx = canvas.getContext('2d');
       
+      // 1. Dessiner la photo avec effet miroir
+      ctx.save();
       ctx.translate(canvas.width, 0);
       ctx.scale(-1, 1);
       ctx.drawImage(video, 0, 0);
+      ctx.restore();
+
+      // 2. Incruster le logo en bas à droite (sans effet miroir)
+      if (logoImg.complete && logoImg.naturalWidth > 0) {
+        const logoWidth = canvas.width * 0.14; // Taille du logo : 14% de la largeur de la photo
+        const logoHeight = (logoImg.naturalHeight / logoImg.naturalWidth) * logoWidth;
+        const margin = canvas.width * 0.025; // Marge par rapport aux bords
+        ctx.drawImage(
+          logoImg, 
+          canvas.width - logoWidth - margin, 
+          canvas.height - logoHeight - margin, 
+          logoWidth, 
+          logoHeight
+        );
+      }
 
       const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
       document.getElementById('previewImg').src = dataUrl;
 
-      // 1. Sauvegarde locale sur l'iPad avec la date et l'heure
+      // 3. Sauvegarde locale sur l'iPad avec la date et l'heure
       const now = new Date();
       const dateStr = now.toLocaleDateString('fr-CA') + '_' + now.toTimeString().slice(0,8).replace(/:/g, '-');
       const link = document.createElement('a');
@@ -138,7 +162,7 @@
       document.getElementById('shareScreen').classList.remove('hidden');
       startIdleTimer();
 
-      // 2. Envoi vers Render pour générer le lien du Code QR
+      // 4. Envoi vers Render pour générer le lien du Code QR
       try {
         const res = await fetch('/upload', {
           method: 'POST',
@@ -180,7 +204,6 @@
         targetUrl = LIVE_STREAM_URL;
       }
 
-      // Génère directement l'image du Code QR sans dépendre de qrcodejs
       const qrImg = document.createElement('img');
       qrImg.src = `/qr?text=${encodeURIComponent(targetUrl)}`;
       qrImg.alt = "Code QR";
@@ -189,7 +212,7 @@
 
       document.getElementById('qrModal').classList.remove('hidden');
     }
-    
+
     function closeModals() {
       resetIdleTimer();
       document.getElementById('qrModal').classList.add('hidden');
@@ -226,9 +249,3 @@
     }
 
     document.addEventListener('touchstart', resetIdleTimer);
-    document.addEventListener('click', resetIdleTimer);
-
-    initCamera();
-  </script>
-</body>
-</html>
