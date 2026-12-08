@@ -191,9 +191,13 @@
 
     function selectFrame(cadre) {
       selectedCadre = cadre;
-      if (cadre.src) {
+      // N'afficher le cadre en direct sur la caméra QUE s'il s'agit d'un cadre 1 photo
+      if (cadre.src && cadre.photos === 1) {
         liveFrame.src = cadre.src;
         liveFrame.classList.remove('hidden');
+      } else if (cadre.src && cadre.photos === 3) {
+        liveFrame.src = cadre.src; // On précharge l'image en arrière-plan pour le montage final
+        liveFrame.classList.add('hidden'); // Mais on la garde cachée pendant les 3 poses
       } else {
         liveFrame.src = '';
         liveFrame.classList.add('hidden');
