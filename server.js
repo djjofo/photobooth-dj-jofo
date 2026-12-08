@@ -7,6 +7,7 @@ const axios = require('axios');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
 // ==========================================
 // CONFIGURATION GOOGLE PHOTOS
 // ==========================================
@@ -17,7 +18,6 @@ const NOM_EVENEMENT = process.env.NOM_EVENEMENT || "Photobooth DJ Jofo";
 
 const API_BASE = 'https://' + 'photoslibrary' + '.' + 'googleapis' + '.' + 'com/v1';
 const oauth2Client = new google.auth.OAuth2(CLIENT_ID, CLIENT_SECRET, REDIRECT_URI);
-const upload = multer({ dest: 'temp_uploads/' });
 
 let googleTokens = null;
 let currentAlbumId = null;
@@ -127,7 +127,6 @@ app.post('/upload', (req, res) => {
   fs.writeFile(filePath, base64Data, 'base64', (err) => {
     if (err) return res.status(500).json({ error: 'Erreur de sauvegarde' });
 
-    // Sauvegarde automatique dans Google Photos en arrière-plan
     saveToGooglePhotos(filePath, filename);
 
     const protocol = req.headers['x-forwarded-proto'] || req.protocol;
