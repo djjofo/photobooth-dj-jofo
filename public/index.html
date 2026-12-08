@@ -47,6 +47,7 @@
       background: rgba(0,0,0,0.65); padding: 18px; border-radius: 20px; backdrop-filter: blur(8px); z-index: 20;
     }
     .btn { padding: 16px 24px; font-size: 19px; font-weight: 600; border: none; border-radius: 12px; cursor: pointer; color: white; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-download { background: #007aff; }
     .btn-messenger { background: #0084ff; }
     .btn-live { background: #34c759; }
@@ -100,7 +101,204 @@
   </div>
 
   <canvas id="canvas" class="hidden"></canvas>
+  <script>
+    let currentPhotoUrl = "", currentFilename = "", idleTimer = null, confirmTimer = null, isFlashEnabled = true;
 
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const logoImg = document.getElementById('liveLogo');
+    const captureBtn = document.getElementById('captureBtn');
+    const countdownOverlay = document.getElementById('countdownOverlay');
+    const flashOverlay = document.getElementById('flashOverlay');
+    const flashToggleBtn = document.getElementById('flashToggleBtn');
+
+    function toggleFlash() {
+      isFlashEnabled = !isFlashEnabled;
+      flashToggleBtn.innerText = isFlashEnabled ? "⚡ Flash : ON" : "⚡ Flash : OFF";
+      flashToggleBtn.classList.toggle('off', !isFlashEnabled);
+    }
+
+    async function initCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+        video.srcObject = stream;
+        await video.play();
+      } catch (err) {
+        alert("Erreur caméra : " + err.message);
+      }
+    }
+
+    captureBtn.addEventListener('click', () => {
+      captureBtn.disabled = true;
+      let count = 5;
+      countdownOverlay.innerText = count;
+      countdownOverlay.classList.remove('hidden');
+
+      const timer = setInterval(() => {
+        count--;
+        if (count > 0) {
+          countdownOverlay.innerText = count;
+        } else {
+          clearInterval(timer);
+          countdownOverlay.classList.add('hidden');
+          takePhoto();
+          captureBtn.disabled = false;
+        }
+      }, 1000);
+    });
+
+    async function takePhoto() {
+      if (isFlashEnabled) {
+        flashOverlay.style.opacity = '1';
+        setTimeout(() => { flashOverlay.style.opacity = '0'; }, 200);
+      }
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      
+      ctx.save();
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0);
+      ctx.restore();
+
+      if (logoImg.complete && logoImg.naturalWidth > 0) {
+        const logoWidth = canvas.width * 0.14;
+        const logoHeight = (logoImg.naturalHeight / logoImg.naturalWidth) * logoWidth;
+        const margin = canvas.width * 0.025;
+        ctx.drawImage(logoImg, canvas.width - logoWidth - margin, canvas.height - logoHeight - margin, logoWidth, logoHeight);
+      }
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      document.getElementById('previewImg').src = dataUrl;
+
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('fr-CA') + '_' + now.toTimeString().slice(0,8).replace(/:/g, '-');
+      const link = document.createElement('a');
+      link.download = `photobooth_${dateStr}.jpg`;
+      link.href = dataUrl;
+      link.click();
+
+      document.getElementById('cameraScreen').classList.add('hidden');
+      document.getElementById('shareScreen').classList.remove('hidden');
+      startIdleTimer();
+
+      try {
+        const res = await fetch('/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: dataUrl })
+        });
+        const data = await res.json();
+        currentPhotoUrl = data.url;
+        currentFilename = data.filename;
+      } catch (e) { console.error(e); }
+    }
+
+    async function sendToLive() {
+      resetIdleTimer();
+      if (!currentFilename) {
+        alert("Préparation de la photo en cours, réessayez dans 1 seconde.");
+        return;
+      }
+
+      const liveBtn = document.getElementById('liveBtn');
+      const originalText = liveBtn.innerText;
+      liveBtn.disabled = true;
+      liveBtn.innerText = "⏳ Envoi en cours...";
+
+      try {
+        const res = await fetch('/send-to-live', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: currentFilename })
+        });
+
+        if (res.ok) {
+          liveBtn.innerText = "✅ Envoyé sur l'écran !";
+          setTimeout(() => {
+            liveBtn.innerText = originalText;
+            liveBtn.disabled = false;
+          }, 3000);
+        } else {
+          const errData = await res.json();
+          alert("Erreur Diaporama Live : " + (errData.error || "Échec de l'envoi"));
+          liveBtn.innerText = originalText;
+          liveBtn.disabled = false;
+        }
+      } catch (e) {
+        alert("Erreur de connexion au serveur Live.");
+        liveBtn.innerText = originalText;
+        liveBtn.disabled = false;
+      }
+    }
+
+    function openQrModal(type) {
+      resetIdleTimer();
+      const qrContainer = document.getElementById('qrcode');
+      qrContainer.innerHTML = "";
+      let targetUrl = "";
+
+      if (type === 'download') {
+        if (!currentPhotoUrl) return alert("Préparation en cours, réessayez dans 1 seconde.");
+        document.getElementById('qrTitle').innerText = "Télécharger votre photo";
+        document.getElementById('qrDesc').innerText = "Scannez avec votre téléphone, puis appuyez longuement sur la photo.";
+        targetUrl = currentPhotoUrl;
+      } else if (type === 'messenger') {
+        if (!currentPhotoUrl) return alert("Préparation en cours, réessayez dans 1 seconde.");
+        document.getElementById('qrTitle').innerText = "Partager sur Messenger";
+        document.getElementById('qrDesc').innerText = "Scannez avec l'appareil photo de votre téléphone.";
+        targetUrl = `fb-messenger://share/?link=${encodeURIComponent(currentPhotoUrl)}`;
+      }
+
+      const qrImg = document.createElement('img');
+      qrImg.src = `/qr?text=${encodeURIComponent(targetUrl)}`;
+      qrImg.style.display = "block";
+      qrContainer.appendChild(qrImg);
+      document.getElementById('qrModal').classList.remove('hidden');
+    }
+
+    function closeModals() {
+      resetIdleTimer();
+      document.getElementById('qrModal').classList.add('hidden');
+    }
+
+    function startIdleTimer() {
+      clearTimeout(idleTimer);
+      clearTimeout(confirmTimer);
+      idleTimer = setTimeout(() => {
+        document.getElementById('timeoutModal').classList.remove('hidden');
+        confirmTimer = setTimeout(resetBooth, 15000);
+      }, 60000);
+    }
+
+    function resetIdleTimer() {
+      if (!document.getElementById('shareScreen').classList.contains('hidden')) startIdleTimer();
+    }
+
+    function continueSession() {
+      document.getElementById('timeoutModal').classList.add('hidden');
+      startIdleTimer();
+    }
+
+    function resetBooth() {
+      clearTimeout(idleTimer);
+      clearTimeout(confirmTimer);
+      closeModals();
+      document.getElementById('timeoutModal').classList.add('hidden');
+      document.getElementById('shareScreen').classList.add('hidden');
+      document.getElementById('cameraScreen').classList.remove('hidden');
+      currentPhotoUrl = "";
+      currentFilename = "";
+    }
+
+    document.addEventListener('touchstart', resetIdleTimer);
+    document.addEventListener('click', resetIdleTimer);
+    initCamera();
+  </script>
+</body>
+</html>
     const LIVE_STREAM_URL = "https://diaporama-djjofo.onrender.com/upload.html";
     let currentPhotoUrl = "", currentFilename = "", idleTimer = null, confirmTimer = null, isFlashEnabled = true;
 
