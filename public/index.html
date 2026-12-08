@@ -7,16 +7,32 @@
   <style>
     * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
     body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; color: #fff; overflow: hidden; }
-    
     .screen { position: relative; width: 100vw; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
     .hidden { display: none !important; }
-
     video, #previewImg { width: 100%; height: 100%; object-fit: cover; }
     video { transform: scaleX(-1); }
+
+    #flashToggleBtn {
+      position: absolute; top: 25px; right: 25px; padding: 12px 20px; font-size: 16px; font-weight: bold;
+      background: rgba(0, 0, 0, 0.6); color: #ffd60a; border: 2px solid #ffd60a; border-radius: 30px;
+      cursor: pointer; z-index: 25; backdrop-filter: blur(6px);
+    }
+    #flashToggleBtn.off { color: #aaa; border-color: #666; }
 
     #liveLogo {
       position: absolute; bottom: 25px; right: 25px; width: 100px; height: auto;
       pointer-events: none; z-index: 10; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.6));
+    }
+
+    #countdownOverlay {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 180px; font-weight: 900; color: #fff; z-index: 30; pointer-events: none;
+      text-shadow: 0 8px 30px rgba(0,0,0,0.85);
+    }
+
+    #flashOverlay {
+      position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 50;
+      transition: opacity 0.25s ease-out;
     }
 
     #captureBtn {
@@ -24,38 +40,31 @@
       background: #ff3b30; color: white; border: 4px solid white; border-radius: 50px; cursor: pointer;
       box-shadow: 0 4px 15px rgba(0,0,0,0.5); z-index: 20;
     }
+    #captureBtn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .controls {
       position: absolute; bottom: 30px; display: flex; gap: 15px; flex-wrap: wrap; justify-content: center;
       background: rgba(0,0,0,0.65); padding: 18px; border-radius: 20px; backdrop-filter: blur(8px); z-index: 20;
     }
-    .btn {
-      padding: 16px 24px; font-size: 19px; font-weight: 600; border: none; border-radius: 12px;
-      cursor: pointer; color: white; transition: transform 0.1s;
-    }
-    .btn:active { transform: scale(0.96); }
+    .btn { padding: 16px 24px; font-size: 19px; font-weight: 600; border: none; border-radius: 12px; cursor: pointer; color: white; }
     .btn-download { background: #007aff; }
     .btn-messenger { background: #0084ff; }
     .btn-live { background: #34c759; }
     .btn-new { background: #ff9500; }
 
-    .modal {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex;
-      align-items: center; justify-content: center; z-index: 100;
-    }
-    .modal-box {
-      background: #1c1c1e; padding: 35px; border-radius: 24px; text-align: center;
-      max-width: 450px; width: 90%; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
-    }
-    .modal-box h2 { margin-top: 0; font-size: 26px; }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center; z-index: 100; }
+    .modal-box { background: #1c1c1e; padding: 35px; border-radius: 24px; text-align: center; max-width: 450px; width: 90%; }
     #qrcode { background: white; padding: 15px; border-radius: 12px; display: inline-block; margin: 15px 0; }
     .modal-actions { display: flex; gap: 15px; justify-content: center; margin-top: 20px; }
   </style>
 </head>
 <body>
+  <div id="flashOverlay"></div>
 
   <div id="cameraScreen" class="screen">
     <video id="video" autoplay playsinline muted></video>
+    <button id="flashToggleBtn" onclick="toggleFlash()">⚡ Flash : ON</button>
+    <div id="countdownOverlay" class="hidden">5</div>
     <img id="liveLogo" src="/logo.png" alt="Logo DJ Jofo">
     <button id="captureBtn">📸 Prendre la photo</button>
   </div>
@@ -63,9 +72,9 @@
   <div id="shareScreen" class="screen hidden">
     <img id="previewImg" alt="Aperçu">
     <div class="controls">
-      <button class="btn btn-download" onclick="openQrModal('download')">📱 Télécharger </button>
+      <button class="btn btn-download" onclick="openQrModal('download')">📱 Télécharger</button>
       <button class="btn btn-messenger" onclick="openQrModal('messenger')">💬 Messenger</button>
-      <button class="btn btn-live" onclick="openQrModal('live')">📺 Live! </button>
+      <button class="btn btn-live" onclick="openQrModal('live')">📺 Live!</button>
       <button class="btn btn-new" onclick="resetBooth()">🔄 Prendre une nouvelle photo</button>
     </div>
   </div>
@@ -74,7 +83,7 @@
     <div class="modal-box" onclick="event.stopPropagation()">
       <h2 id="qrTitle">Scannez le code QR</h2>
       <div id="qrcode"></div>
-      <p id="qrDesc" style="color: #ccc; font-size: 16px; line-height: 1.4;"></p>
+      <p id="qrDesc" style="color: #ccc; font-size: 16px;"></p>
       <button class="btn btn-new" onclick="closeModals()">Fermer</button>
     </div>
   </div>
@@ -91,32 +100,59 @@
   </div>
 
   <canvas id="canvas" class="hidden"></canvas>
-
   <script>
     const LIVE_STREAM_URL = "https://diaporama-djjofo.onrender.com";
-
-    let currentPhotoUrl = "";
-    let idleTimer = null;
-    let confirmTimer = null;
+    let currentPhotoUrl = "", idleTimer = null, confirmTimer = null, isFlashEnabled = true;
 
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
     const logoImg = document.getElementById('liveLogo');
+    const captureBtn = document.getElementById('captureBtn');
+    const countdownOverlay = document.getElementById('countdownOverlay');
+    const flashOverlay = document.getElementById('flashOverlay');
+    const flashToggleBtn = document.getElementById('flashToggleBtn');
+
+    function toggleFlash() {
+      isFlashEnabled = !isFlashEnabled;
+      flashToggleBtn.innerText = isFlashEnabled ? "⚡ Flash : ON" : "⚡ Flash : OFF";
+      flashToggleBtn.classList.toggle('off', !isFlashEnabled);
+    }
 
     async function initCamera() {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ 
-          video: { facingMode: "user" }, 
-          audio: false 
-        });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
         video.srcObject = stream;
         await video.play();
       } catch (err) {
-        alert("Erreur caméra : " + err.name + " - " + err.message);
+        alert("Erreur caméra : " + err.message);
       }
     }
 
-    document.getElementById('captureBtn').addEventListener('click', async () => {
+    captureBtn.addEventListener('click', () => {
+      captureBtn.disabled = true;
+      let count = 5;
+      countdownOverlay.innerText = count;
+      countdownOverlay.classList.remove('hidden');
+
+      const timer = setInterval(() => {
+        count--;
+        if (count > 0) {
+          countdownOverlay.innerText = count;
+        } else {
+          clearInterval(timer);
+          countdownOverlay.classList.add('hidden');
+          takePhoto();
+          captureBtn.disabled = false;
+        }
+      }, 1000);
+    });
+
+    async function takePhoto() {
+      if (isFlashEnabled) {
+        flashOverlay.style.opacity = '1';
+        setTimeout(() => { flashOverlay.style.opacity = '0'; }, 200);
+      }
+
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       const ctx = canvas.getContext('2d');
@@ -131,13 +167,7 @@
         const logoWidth = canvas.width * 0.14;
         const logoHeight = (logoImg.naturalHeight / logoImg.naturalWidth) * logoWidth;
         const margin = canvas.width * 0.025;
-        ctx.drawImage(
-          logoImg, 
-          canvas.width - logoWidth - margin, 
-          canvas.height - logoHeight - margin, 
-          logoWidth, 
-          logoHeight
-        );
+        ctx.drawImage(logoImg, canvas.width - logoWidth - margin, canvas.height - logoHeight - margin, logoWidth, logoHeight);
       }
 
       const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
@@ -162,30 +192,22 @@
         });
         const data = await res.json();
         currentPhotoUrl = data.url;
-      } catch (e) {
-        console.error("Erreur upload Render:", e);
-      }
-    });
+      } catch (e) { console.error(e); }
+    }
 
     function openQrModal(type) {
       resetIdleTimer();
       const qrContainer = document.getElementById('qrcode');
       qrContainer.innerHTML = "";
-      
       let targetUrl = "";
+
       if (type === 'download') {
-        if (!currentPhotoUrl) {
-          alert("Préparation de la photo en cours, réessayez dans 1 seconde.");
-          return;
-        }
+        if (!currentPhotoUrl) return alert("Préparation en cours, réessayez dans 1 seconde.");
         document.getElementById('qrTitle').innerText = "Télécharger votre photo";
-        document.getElementById('qrDesc').innerText = "Scannez avec votre téléphone, puis appuyez longuement sur la photo pour l'enregistrer.";
+        document.getElementById('qrDesc').innerText = "Scannez avec votre téléphone, puis appuyez longuement sur la photo.";
         targetUrl = currentPhotoUrl;
       } else if (type === 'messenger') {
-        if (!currentPhotoUrl) {
-          alert("Préparation de la photo en cours, réessayez dans 1 seconde.");
-          return;
-        }
+        if (!currentPhotoUrl) return alert("Préparation en cours, réessayez dans 1 seconde.");
         document.getElementById('qrTitle').innerText = "Partager sur Messenger";
         document.getElementById('qrDesc').innerText = "Scannez avec l'appareil photo de votre téléphone.";
         targetUrl = `fb-messenger://share/?link=${encodeURIComponent(currentPhotoUrl)}`;
@@ -197,10 +219,8 @@
 
       const qrImg = document.createElement('img');
       qrImg.src = `/qr?text=${encodeURIComponent(targetUrl)}`;
-      qrImg.alt = "Code QR";
       qrImg.style.display = "block";
       qrContainer.appendChild(qrImg);
-
       document.getElementById('qrModal').classList.remove('hidden');
     }
 
@@ -219,9 +239,7 @@
     }
 
     function resetIdleTimer() {
-      if (!document.getElementById('shareScreen').classList.contains('hidden')) {
-        startIdleTimer();
-      }
+      if (!document.getElementById('shareScreen').classList.contains('hidden')) startIdleTimer();
     }
 
     function continueSession() {
@@ -241,8 +259,8 @@
 
     document.addEventListener('touchstart', resetIdleTimer);
     document.addEventListener('click', resetIdleTimer);
-
     initCamera();
   </script>
 </body>
 </html>
+
