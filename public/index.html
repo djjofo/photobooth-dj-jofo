@@ -111,12 +111,13 @@
     async function initCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ 
-          video: { facingMode: "user", width: { ideal: 1920 }, height: { ideal: 1080 } }, 
+          video: { facingMode: "user" }, 
           audio: false 
         });
         video.srcObject = stream;
+        await video.play();
       } catch (err) {
-        alert("Impossible d'accéder à la caméra. Vérifiez les permissions du navigateur.");
+        alert("Erreur caméra : " + err.name + " - " + err.message);
       }
     }
 
