@@ -302,15 +302,15 @@
       const ctx = canvas.getContext('2d');
 
       if (poses.length === 3) {
-        // Montage 1920x1080 Disposition B (1 grande à gauche + 2 petites empilées à droite)
+        // Montage 1920x1080 : 3 photos alignées horizontalement côte à côte
         canvas.width = 1920;
         canvas.height = 1080;
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, 1920, 1080);
 
-        drawCover(ctx, poses[0], 40, 40, 1120, 1000);   // Grande photo gauche
-        drawCover(ctx, poses[1], 1200, 40, 680, 480);    // Petite photo haut droite
-        drawCover(ctx, poses[2], 1200, 560, 680, 480);   // Petite photo bas droite
+        drawCover(ctx, poses[0], 30, 140, 600, 800);    // Photo 1 (Gauche)
+        drawCover(ctx, poses[1], 660, 140, 600, 800);   // Photo 2 (Centre)
+        drawCover(ctx, poses[2], 1290, 140, 600, 800);  // Photo 3 (Droite)
       } else {
         // Montage 1 photo plein écran
         canvas.width = poses[0].width;
