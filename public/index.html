@@ -211,17 +211,30 @@
       flashToggleBtn.innerText = isFlashEnabled ? "⚡ Flash : ON" : "⚡ Flash : OFF";
       flashToggleBtn.classList.toggle('off', !isFlashEnabled);
     }
-
     async function initCamera() {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
-        video.srcObject = stream;
-        await video.play();
-      } catch (err) {
-        alert("Erreur caméra : " + err.message);
-      }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: "user",
+        width: { ideal: 3840 },
+        height: { ideal: 2160 }
+      },
+      audio: false
+    });
+    video.srcObject = stream;
+    await video.play();
+  } catch (err) {
+    // Secours automatique si l'appareil refuse la haute résolution
+    try {
+      const fallbackStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
+      video.srcObject = fallbackStream;
+      await video.play();
+    } catch (e) {
+      alert("Erreur caméra : " + e.message);
     }
-
+  }
+}
+    
     // Fonction utilitaire pour lancer un compte à rebours
     function runCountdown(seconds, label = "") {
       return new Promise(resolve => {
