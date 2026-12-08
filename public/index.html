@@ -14,7 +14,6 @@
     video, #previewImg { width: 100%; height: 100%; object-fit: cover; }
     video { transform: scaleX(-1); }
 
-    /* Aperçu du logo en direct en bas à droite de la caméra */
     #liveLogo {
       position: absolute; bottom: 25px; right: 25px; width: 140px; height: auto;
       pointer-events: none; z-index: 10; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.6));
@@ -55,14 +54,12 @@
 </head>
 <body>
 
-  <!-- ÉCRAN 1 : CAMÉRA + LOGO -->
   <div id="cameraScreen" class="screen">
-    <video id="video" autoplay playsinline></video>
+    <video id="video" autoplay playsinline muted></video>
     <img id="liveLogo" src="/logo.png" alt="Logo DJ Jofo">
     <button id="captureBtn">📸 Prendre la photo</button>
   </div>
 
-  <!-- ÉCRAN 2 : APERÇU & PARTAGE -->
   <div id="shareScreen" class="screen hidden">
     <img id="previewImg" alt="Aperçu">
     <div class="controls">
@@ -73,7 +70,6 @@
     </div>
   </div>
 
-  <!-- MODALE CODE QR -->
   <div id="qrModal" class="modal hidden" onclick="closeModals()">
     <div class="modal-box" onclick="event.stopPropagation()">
       <h2 id="qrTitle">Scannez le code QR</h2>
@@ -83,7 +79,6 @@
     </div>
   </div>
 
-  <!-- MODALE FIN DE SÉANCE (60s) -->
   <div id="timeoutModal" class="modal hidden">
     <div class="modal-box">
       <h2>Séance terminée ?</h2>
@@ -126,18 +121,16 @@
       canvas.height = video.videoHeight;
       const ctx = canvas.getContext('2d');
       
-      // 1. Dessiner la photo avec effet miroir
       ctx.save();
       ctx.translate(canvas.width, 0);
       ctx.scale(-1, 1);
       ctx.drawImage(video, 0, 0);
       ctx.restore();
 
-      // 2. Incruster le logo en bas à droite (sans effet miroir)
       if (logoImg.complete && logoImg.naturalWidth > 0) {
-        const logoWidth = canvas.width * 0.14; // Taille du logo : 14% de la largeur de la photo
+        const logoWidth = canvas.width * 0.14;
         const logoHeight = (logoImg.naturalHeight / logoImg.naturalWidth) * logoWidth;
-        const margin = canvas.width * 0.025; // Marge par rapport aux bords
+        const margin = canvas.width * 0.025;
         ctx.drawImage(
           logoImg, 
           canvas.width - logoWidth - margin, 
@@ -150,7 +143,6 @@
       const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
       document.getElementById('previewImg').src = dataUrl;
 
-      // 3. Sauvegarde locale sur l'iPad avec la date et l'heure
       const now = new Date();
       const dateStr = now.toLocaleDateString('fr-CA') + '_' + now.toTimeString().slice(0,8).replace(/:/g, '-');
       const link = document.createElement('a');
@@ -158,12 +150,10 @@
       link.href = dataUrl;
       link.click();
 
-      // Basculer vers l'écran de partage
       document.getElementById('cameraScreen').classList.add('hidden');
       document.getElementById('shareScreen').classList.remove('hidden');
       startIdleTimer();
 
-      // 4. Envoi vers Render pour générer le lien du Code QR
       try {
         const res = await fetch('/upload', {
           method: 'POST',
@@ -250,3 +240,9 @@
     }
 
     document.addEventListener('touchstart', resetIdleTimer);
+    document.addEventListener('click', resetIdleTimer);
+
+    initCamera();
+  </script>
+</body>
+</html>
