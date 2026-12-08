@@ -149,13 +149,13 @@
     // LISTE DE VOS CADRES (Ajoutez-en autant que vous voulez)
     // ========================================================
     const CADRES = [
-      { name: "Aucun cadre", src: "" },
-      { name: "Soirée VIP", src: "/cadre1.png" },
-      { name: "Mariage", src: "/cadre2.png" },
-      { name: "Anniversaire", src: "/cadre3.png" }
+      { name: "Aucun cadre", src: "", photos: 1 },
+      { name: "Soirée VIP", src: "/cadre1.png", photos: 1 },
+      { name: "Noël (3 photos)", src: "/cadre2.png", photos: 3 },
+      { name: "Anniversaire", src: "/cadre3.png", photos: 1 }
     ];
     const LIVE_STREAM_URL = "https://diaporama-djjofo.onrender.com/";
-    let currentPhotoUrl = "", currentFilename = "", selectedFrameSrc = "";
+    let currentPhotoUrl = "", currentFilename = "", selectedCadre = CADRES[0];
     let idleTimer = null, confirmTimer = null, isFlashEnabled = true;
 
     const video = document.getElementById('video');
@@ -172,8 +172,8 @@
       grid.innerHTML = "";
       CADRES.forEach(cadre => {
         const card = document.createElement('div');
-        card.className = 'frame-card' + (cadre.src === selectedFrameSrc ? ' active' : '');
-        card.onclick = () => selectFrame(cadre.src);
+        card.className = 'frame-card' + (cadre.src === selectedCadre.src ? ' active' : '');
+        card.onclick = () => selectFrame(cadre);
 
         if (cadre.src) {
           card.innerHTML = `<img class="frame-thumb" src="${cadre.src}" alt="${cadre.name}"><span>${cadre.name}</span>`;
@@ -189,10 +189,10 @@
       document.getElementById('framesModal').classList.remove('hidden');
     }
 
-    function selectFrame(src) {
-      selectedFrameSrc = src;
-      if (src) {
-        liveFrame.src = src;
+    function selectFrame(cadre) {
+      selectedCadre = cadre;
+      if (cadre.src) {
+        liveFrame.src = cadre.src;
         liveFrame.classList.remove('hidden');
       } else {
         liveFrame.src = '';
@@ -217,58 +217,120 @@
       }
     }
 
-    captureBtn.addEventListener('click', () => {
-      captureBtn.disabled = true;
-      let count = 5;
-      countdownOverlay.innerText = count;
-      countdownOverlay.classList.remove('hidden');
+    // Fonction utilitaire pour lancer un compte à rebours
+    function runCountdown(seconds, label = "") {
+      return new Promise(resolve => {
+        let count = seconds;
+        countdownOverlay.innerHTML = label ? `<div style="text-align:center;"><div style="font-size:36px;">${label}</div>${count}</div>` : count;
+        countdownOverlay.classList.remove('hidden');
 
-      const timer = setInterval(() => {
-        count--;
-        if (count > 0) {
-          countdownOverlay.innerText = count;
-        } else {
-          clearInterval(timer);
-          countdownOverlay.classList.add('hidden');
-          takePhoto();
-          captureBtn.disabled = false;
-        }
-      }, 1000);
-    });
+        const timer = setInterval(() => {
+          count--;
+          if (count > 0) {
+            countdownOverlay.innerHTML = label ? `<div style="text-align:center;"><div style="font-size:36px;">${label}</div>${count}</div>` : count;
+          } else {
+            clearInterval(timer);
+            countdownOverlay.classList.add('hidden');
+            resolve();
+          }
+        }, 1000);
+      });
+    }
 
-    async function takePhoto() {
+    // Fonction utilitaire pour capturer une pose avec effet miroir + flash
+    function snapPose() {
       if (isFlashEnabled) {
         flashOverlay.style.opacity = '1';
         setTimeout(() => { flashOverlay.style.opacity = '0'; }, 200);
       }
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = video.videoWidth;
+      tempCanvas.height = video.videoHeight;
+      const tCtx = tempCanvas.getContext('2d');
+      tCtx.translate(tempCanvas.width, 0);
+      tCtx.scale(-1, 1);
+      tCtx.drawImage(video, 0, 0);
+      return tempCanvas;
+    }
 
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
+    // Dessiner une photo dans un rectangle sans jamais la déformer (recadrage centré)
+    function drawCover(ctx, img, x, y, w, h) {
+      const imgRatio = img.width / img.height;
+      const boxRatio = w / h;
+      let sx = 0, sy = 0, sw = img.width, sh = img.height;
+
+      if (imgRatio > boxRatio) {
+        sw = img.height * boxRatio;
+        sx = (img.width - sw) / 2;
+      } else {
+        sh = img.width / boxRatio;
+        sy = (img.height - sh) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    }
+
+    captureBtn.addEventListener('click', async () => {
+      captureBtn.disabled = true;
+
+      if (selectedCadre.photos === 3) {
+        // Mode 3 photos (Disposition B)
+        await runCountdown(5, "Photo 1 / 3");
+        const pose1 = snapPose();
+
+        await runCountdown(3, "Photo 2 / 3");
+        const pose2 = snapPose();
+
+        await runCountdown(3, "Photo 3 / 3");
+        const pose3 = snapPose();
+
+        finalizeMontage([pose1, pose2, pose3]);
+      } else {
+        // Mode 1 photo classique
+        await runCountdown(5);
+        const pose1 = snapPose();
+        finalizeMontage([pose1]);
+      }
+
+      captureBtn.disabled = false;
+    });
+
+    async function finalizeMontage(poses) {
       const ctx = canvas.getContext('2d');
-      
-      // 1. Photo avec effet miroir
-      ctx.save();
-      ctx.translate(canvas.width, 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(video, 0, 0);
-      ctx.restore();
 
-      // 2. Superposer le cadre choisi
-      if (selectedFrameSrc && liveFrame.complete && liveFrame.naturalWidth > 0) {
+      if (poses.length === 3) {
+        // Montage 1920x1080 Disposition B (1 grande à gauche + 2 petites empilées à droite)
+        canvas.width = 1920;
+        canvas.height = 1080;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, 1920, 1080);
+
+        drawCover(ctx, poses[0], 40, 40, 1120, 1000);   // Grande photo gauche
+        drawCover(ctx, poses[1], 1200, 40, 680, 480);    // Petite photo haut droite
+        drawCover(ctx, poses[2], 1200, 560, 680, 480);   // Petite photo bas droite
+      } else {
+        // Montage 1 photo plein écran
+        canvas.width = poses[0].width;
+        canvas.height = poses[0].height;
+        ctx.drawImage(poses[0], 0, 0);
+      }
+
+      // Superposer le cadre PNG transparent
+      if (selectedCadre.src && liveFrame.complete && liveFrame.naturalWidth > 0) {
         ctx.drawImage(liveFrame, 0, 0, canvas.width, canvas.height);
       }
 
-      // 3. Incruster le logo DJ Jofo en bas à droite
+      // Incruster le logo DJ Jofo en bas à droite
       if (logoImg.complete && logoImg.naturalWidth > 0) {
-        const logoWidth = canvas.width * 0.05;
+        const logoWidth = canvas.width * 0.09;
         const logoHeight = (logoImg.naturalHeight / logoImg.naturalWidth) * logoWidth;
-        const margin = canvas.width * 0.010;
+        const margin = canvas.width * 0.012;
         ctx.drawImage(logoImg, canvas.width - logoWidth - margin, canvas.height - logoHeight - margin, logoWidth, logoHeight);
       }
 
       const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
       document.getElementById('previewImg').src = dataUrl;
 
+      // Sauvegarde locale datée
       const now = new Date();
       const dateStr = now.toLocaleDateString('fr-CA') + '_' + now.toTimeString().slice(0,8).replace(/:/g, '-');
       const link = document.createElement('a');
@@ -280,6 +342,7 @@
       document.getElementById('shareScreen').classList.remove('hidden');
       startIdleTimer();
 
+      // Envoi vers Render
       try {
         const res = await fetch('/upload', {
           method: 'POST',
