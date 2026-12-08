@@ -102,6 +102,7 @@
   <canvas id="canvas" class="hidden"></canvas>
   <script>
     const LIVE_STREAM_URL = "https://diaporama-djjofo.onrender.com/upload.html";
+      <script>
     let currentPhotoUrl = "", currentFilename = "", idleTimer = null, confirmTimer = null, isFlashEnabled = true;
 
     const video = document.getElementById('video');
@@ -192,7 +193,46 @@
         });
         const data = await res.json();
         currentPhotoUrl = data.url;
+        currentFilename = data.filename;
       } catch (e) { console.error(e); }
+    }
+
+    async function sendToLive() {
+      resetIdleTimer();
+      if (!currentFilename) {
+        alert("Préparation de la photo en cours, réessayez dans 1 seconde.");
+        return;
+      }
+
+      const liveBtn = document.getElementById('liveBtn');
+      const originalText = liveBtn.innerText;
+      liveBtn.disabled = true;
+      liveBtn.innerText = "⏳ Envoi en cours...";
+
+      try {
+        const res = await fetch('/send-to-live', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: currentFilename })
+        });
+
+        if (res.ok) {
+          liveBtn.innerText = "✅ Envoyé sur l'écran !";
+          setTimeout(() => {
+            liveBtn.innerText = originalText;
+            liveBtn.disabled = false;
+          }, 3000);
+        } else {
+          const errData = await res.json();
+          alert("Erreur Diaporama Live : " + (errData.error || "Échec de l'envoi"));
+          liveBtn.innerText = originalText;
+          liveBtn.disabled = false;
+        }
+      } catch (e) {
+        alert("Erreur de connexion au serveur Live.");
+        liveBtn.innerText = originalText;
+        liveBtn.disabled = false;
+      }
     }
 
     function openQrModal(type) {
@@ -211,10 +251,6 @@
         document.getElementById('qrTitle').innerText = "Partager sur Messenger";
         document.getElementById('qrDesc').innerText = "Scannez avec l'appareil photo de votre téléphone.";
         targetUrl = `fb-messenger://share/?link=${encodeURIComponent(currentPhotoUrl)}`;
-      } else {
-        document.getElementById('qrTitle').innerText = "Diffusion Live";
-        document.getElementById('qrDesc').innerText = "Scannez pour accéder au mur d'images en direct.";
-        targetUrl = LIVE_STREAM_URL;
       }
 
       const qrImg = document.createElement('img');
@@ -255,6 +291,7 @@
       document.getElementById('shareScreen').classList.add('hidden');
       document.getElementById('cameraScreen').classList.remove('hidden');
       currentPhotoUrl = "";
+      currentFilename = "";
     }
 
     document.addEventListener('touchstart', resetIdleTimer);
@@ -263,4 +300,3 @@
   </script>
 </body>
 </html>
-
