@@ -165,7 +165,7 @@
       ctx.restore();
 
       if (logoImg.complete && logoImg.naturalWidth > 0) {
-        const logoWidth = canvas.width * 0.7;
+        const logoWidth = canvas.width * 0.07;
         const logoHeight = (logoImg.naturalHeight / logoImg.naturalWidth) * logoWidth;
         const margin = canvas.width * 0.010;
         ctx.drawImage(logoImg, canvas.width - logoWidth - margin, canvas.height - logoHeight - margin, logoWidth, logoHeight);
