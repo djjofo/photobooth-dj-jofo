@@ -180,10 +180,16 @@
         targetUrl = LIVE_STREAM_URL;
       }
 
-      new QRCode(qrContainer, { text: targetUrl, width: 220, height: 220 });
+      // Génère directement l'image du Code QR sans dépendre de qrcodejs
+      const qrImg = document.createElement('img');
+      qrImg.src = `https://qrserver.com{encodeURIComponent(targetUrl)}`;
+      qrImg.alt = "Code QR";
+      qrImg.style.display = "block";
+      qrContainer.appendChild(qrImg);
+
       document.getElementById('qrModal').classList.remove('hidden');
     }
-
+    
     function closeModals() {
       resetIdleTimer();
       document.getElementById('qrModal').classList.add('hidden');
