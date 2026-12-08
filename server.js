@@ -48,7 +48,7 @@ app.post('/upload', (req, res) => {
   });
 });
 
-// 3. Envoi direct vers le Diaporama Live (https://onrender.com)
+// 3. Envoi direct vers votre Diaporama Live (https://onrender.com)
 app.post('/send-to-live', async (req, res) => {
   const { filename } = req.body;
   const filePath = path.join(photosDir, filename);
@@ -82,3 +82,4 @@ app.post('/send-to-live', async (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Serveur actif sur le port ${PORT}`);
+});
