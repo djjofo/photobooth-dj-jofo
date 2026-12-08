@@ -15,12 +15,12 @@
     video { transform: scaleX(-1); }
 
     #liveLogo {
-      position: absolute; bottom: 25px; right: 25px; width: 140px; height: auto;
+      position: absolute; bottom: 25px; right: 25px; width: 100px; height: auto;
       pointer-events: none; z-index: 10; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.6));
     }
 
     #captureBtn {
-      position: absolute; bottom: 40px; padding: 22px 45px; font-size: 26px; font-weight: bold;
+      position: absolute; bottom: 40px; padding: 15px 35px; font-size: 26px; font-weight: bold;
       background: #ff3b30; color: white; border: 4px solid white; border-radius: 50px; cursor: pointer;
       box-shadow: 0 4px 15px rgba(0,0,0,0.5); z-index: 20;
     }
@@ -63,9 +63,9 @@
   <div id="shareScreen" class="screen hidden">
     <img id="previewImg" alt="Aperçu">
     <div class="controls">
-      <button class="btn btn-download" onclick="openQrModal('download')">📱 Télécharger (Code QR)</button>
+      <button class="btn btn-download" onclick="openQrModal('download')">📱 Télécharger </button>
       <button class="btn btn-messenger" onclick="openQrModal('messenger')">💬 Messenger</button>
-      <button class="btn btn-live" onclick="openQrModal('live')">📺 Diffusion Live</button>
+      <button class="btn btn-live" onclick="openQrModal('live')">📺 Live! </button>
       <button class="btn btn-new" onclick="resetBooth()">🔄 Prendre une nouvelle photo</button>
     </div>
   </div>
@@ -84,8 +84,8 @@
       <h2>Séance terminée ?</h2>
       <p style="color: #ccc;">L'écran va se réinitialiser automatiquement dans 15 secondes.</p>
       <div class="modal-actions">
-        <button class="btn btn-live" style="padding: 20px 40px; font-size: 22px;" onclick="resetBooth()">Oui</button>
-        <button class="btn btn-download" style="padding: 20px 40px; font-size: 22px;" onclick="continueSession()">Non</button>
+        <button class="btn btn-live" style="padding: 15px 40px; font-size: 22px;" onclick="resetBooth()">Oui</button>
+        <button class="btn btn-download" style="padding: 15px 40px; font-size: 22px;" onclick="continueSession()">Non</button>
       </div>
     </div>
   </div>
