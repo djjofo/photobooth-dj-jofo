@@ -182,7 +182,7 @@
 
       // Génère directement l'image du Code QR sans dépendre de qrcodejs
       const qrImg = document.createElement('img');
-      qrImg.src = `https://qrserver.com{encodeURIComponent(targetUrl)}`;
+      qrImg.src = `/qr?text=${encodeURIComponent(targetUrl)}`;
       qrImg.alt = "Code QR";
       qrImg.style.display = "block";
       qrContainer.appendChild(qrImg);
