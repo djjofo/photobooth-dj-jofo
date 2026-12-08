@@ -13,7 +13,6 @@ if (!fs.existsSync(photosDir)) {
 app.use(express.json({ limit: '15mb' }));
 app.use(express.static('public'));
 
-// 1. Sauvegarde de la photo avec la date et l'heure du Québec
 app.post('/upload', (req, res) => {
   const { image } = req.body;
   if (!image) return res.status(400).json({ error: 'Image manquante' });
@@ -34,14 +33,13 @@ app.post('/upload', (req, res) => {
   });
 });
 
-// 2. Envoi de la photo via l'API Brevo (300 courriels gratuits/jour)
 app.post('/send-email', async (req, res) => {
   const { email, filename } = req.body;
   const filePath = path.join(photosDir, filename);
 
   try {
     if (!fs.existsSync(filePath)) {
-      return res.status(404).json({ error: 'Photo introuvable (prenez une nouvelle photo)' });
+      return res.status(404).json({ error: 'Photo introuvable' });
     }
 
     const fileBase64 = fs.readFileSync(filePath, { encoding: 'base64' });
@@ -73,10 +71,6 @@ app.post('/send-email', async (req, res) => {
     console.error('Erreur serveur:', error);
     res.status(500).json({ error: 'Erreur lors de l’envoi' });
   }
-});
-
-app.listen(PORT, () => {
-  console.log(`Serveur actif sur le port ${PORT}`);
 });
 
 app.listen(PORT, () => {
