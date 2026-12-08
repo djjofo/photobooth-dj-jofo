@@ -18,17 +18,12 @@
       pointer-events: none; z-index: 8;
     }
 
-    /* Barre de sélection des cadres en haut à gauche */
-    .frame-selector {
-      position: absolute; top: 25px; left: 25px; display: flex; gap: 10px; flex-wrap: wrap;
-      background: rgba(0, 0, 0, 0.6); padding: 10px 14px; border-radius: 30px;
-      backdrop-filter: blur(6px); z-index: 25; max-width: 70%;
+    /* Bouton unique "Cadres" en haut à gauche */
+    #openFramesBtn {
+      position: absolute; top: 25px; left: 25px; padding: 12px 22px; font-size: 16px; font-weight: bold;
+      background: rgba(0, 0, 0, 0.65); color: #fff; border: 2px solid #fff; border-radius: 30px;
+      cursor: pointer; z-index: 25; backdrop-filter: blur(6px);
     }
-    .frame-btn {
-      padding: 8px 16px; font-size: 15px; font-weight: bold; border: 2px solid transparent;
-      border-radius: 20px; background: rgba(255,255,255,0.15); color: #fff; cursor: pointer;
-    }
-    .frame-btn.active { background: #ff3b30; border-color: #fff; }
 
     #flashToggleBtn {
       position: absolute; top: 25px; right: 25px; padding: 12px 20px; font-size: 16px; font-weight: bold;
@@ -71,10 +66,27 @@
     .btn-live { background: #34c759; }
     .btn-new { background: #ff9500; }
 
+    /* Modales */
     .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center; z-index: 100; }
-    .modal-box { background: #1c1c1e; padding: 35px; border-radius: 24px; text-align: center; max-width: 450px; width: 90%; }
+    .modal-box { background: #1c1c1e; padding: 30px; border-radius: 24px; text-align: center; max-width: 650px; width: 92%; max-height: 85vh; overflow-y: auto; }
     #qrcode { background: white; padding: 15px; border-radius: 12px; display: inline-block; margin: 15px 0; }
     .modal-actions { display: flex; gap: 15px; justify-content: center; margin-top: 20px; }
+
+    /* Grille de vignettes des cadres dans la fenêtre */
+    .frames-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 15px; margin: 20px 0;
+    }
+    .frame-card {
+      background: #2c2c2e; border: 3px solid transparent; border-radius: 14px;
+      padding: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center;
+    }
+    .frame-card.active { border-color: #ff3b30; background: #3a2020; }
+    .frame-thumb {
+      width: 100%; height: 85px; object-fit: contain; background: #444;
+      border-radius: 8px; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; font-size: 28px;
+    }
+    .frame-card span { font-size: 15px; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -84,14 +96,9 @@
     <video id="video" autoplay playsinline muted></video>
     <img id="liveFrame" class="hidden" alt="Cadre">
     
-    <div class="frame-selector">
-      <button class="frame-btn active" onclick="selectFrame('', this)">🚫 Aucun</button>
-      <button class="frame-btn" onclick="selectFrame('/cadre1.png', this)">🎉 Soirée</button>
-      <button class="frame-btn" onclick="selectFrame('/cadre2.png', this)">💍 Mariage</button>
-      <button class="frame-btn" onclick="selectFrame('/cadre3.png', this)">🎂 Fête</button>
-    </div>
-
+    <button id="openFramesBtn" onclick="openFramesModal()">🖼️ Cadres</button>
     <button id="flashToggleBtn" onclick="toggleFlash()">⚡ Flash : ON</button>
+    
     <div id="countdownOverlay" class="hidden">5</div>
     <img id="liveLogo" src="/logo.png" alt="Logo DJ Jofo">
     <button id="captureBtn">📸 Prendre la photo</button>
@@ -107,8 +114,17 @@
     </div>
   </div>
 
-  <div id="qrModal" class="modal hidden" onclick="closeModals()">
+  <!-- FENÊTRE DE SÉLECTION DES CADRES -->
+  <div id="framesModal" class="modal hidden" onclick="closeModals()">
     <div class="modal-box" onclick="event.stopPropagation()">
+      <h2 style="margin-top:0;">Choisissez un cadre</h2>
+      <div id="framesGrid" class="frames-grid"></div>
+      <button class="btn btn-new" onclick="closeModals()">Fermer</button>
+    </div>
+  </div>
+
+  <div id="qrModal" class="modal hidden" onclick="closeModals()">
+    <div class="modal-box" style="max-width:450px;" onclick="event.stopPropagation()">
       <h2 id="qrTitle">Scannez le code QR</h2>
       <div id="qrcode"></div>
       <p id="qrDesc" style="color: #ccc; font-size: 16px;"></p>
@@ -117,7 +133,7 @@
   </div>
 
   <div id="timeoutModal" class="modal hidden">
-    <div class="modal-box">
+    <div class="modal-box" style="max-width:450px;">
       <h2>Séance terminée ?</h2>
       <p style="color: #ccc;">L'écran va se réinitialiser automatiquement dans 15 secondes.</p>
       <div class="modal-actions">
@@ -129,16 +145,62 @@
 
   <canvas id="canvas" class="hidden"></canvas>
   <script>
+      <script>
+    // ========================================================
+    // LISTE DE VOS CADRES (Ajoutez-en autant que vous voulez)
+    // ========================================================
+    const CADRES = [
+      { name: "Aucun cadre", src: "" },
+      { name: "Soirée VIP", src: "/cadre1.png" },
+      { name: "Mariage", src: "/cadre2.png" },
+      { name: "Anniversaire", src: "/cadre3.png" }
+    ];
     const LIVE_STREAM_URL = "https://diaporama-djjofo.onrender.com/";
-    let currentPhotoUrl = "", currentFilename = "", idleTimer = null, confirmTimer = null, isFlashEnabled = true;
+    let currentPhotoUrl = "", currentFilename = "", selectedFrameSrc = "";
+    let idleTimer = null, confirmTimer = null, isFlashEnabled = true;
 
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
     const logoImg = document.getElementById('liveLogo');
+    const liveFrame = document.getElementById('liveFrame');
     const captureBtn = document.getElementById('captureBtn');
     const countdownOverlay = document.getElementById('countdownOverlay');
     const flashOverlay = document.getElementById('flashOverlay');
     const flashToggleBtn = document.getElementById('flashToggleBtn');
+
+    function buildFramesGrid() {
+      const grid = document.getElementById('framesGrid');
+      grid.innerHTML = "";
+      CADRES.forEach(cadre => {
+        const card = document.createElement('div');
+        card.className = 'frame-card' + (cadre.src === selectedFrameSrc ? ' active' : '');
+        card.onclick = () => selectFrame(cadre.src);
+
+        if (cadre.src) {
+          card.innerHTML = `<img class="frame-thumb" src="${cadre.src}" alt="${cadre.name}"><span>${cadre.name}</span>`;
+        } else {
+          card.innerHTML = `<div class="frame-thumb">🚫</div><span>${cadre.name}</span>`;
+        }
+        grid.appendChild(card);
+      });
+    }
+
+    function openFramesModal() {
+      buildFramesGrid();
+      document.getElementById('framesModal').classList.remove('hidden');
+    }
+
+    function selectFrame(src) {
+      selectedFrameSrc = src;
+      if (src) {
+        liveFrame.src = src;
+        liveFrame.classList.remove('hidden');
+      } else {
+        liveFrame.src = '';
+        liveFrame.classList.add('hidden');
+      }
+      closeModals();
+    }
 
     function toggleFlash() {
       isFlashEnabled = !isFlashEnabled;
@@ -185,14 +247,21 @@
       canvas.height = video.videoHeight;
       const ctx = canvas.getContext('2d');
       
+      // 1. Photo avec effet miroir
       ctx.save();
       ctx.translate(canvas.width, 0);
       ctx.scale(-1, 1);
       ctx.drawImage(video, 0, 0);
       ctx.restore();
 
+      // 2. Superposer le cadre choisi
+      if (selectedFrameSrc && liveFrame.complete && liveFrame.naturalWidth > 0) {
+        ctx.drawImage(liveFrame, 0, 0, canvas.width, canvas.height);
+      }
+
+      // 3. Incruster le logo DJ Jofo en bas à droite
       if (logoImg.complete && logoImg.naturalWidth > 0) {
-        const logoWidth = canvas.width * 0.01;
+        const logoWidth = canvas.width * 0.05;
         const logoHeight = (logoImg.naturalHeight / logoImg.naturalWidth) * logoWidth;
         const margin = canvas.width * 0.010;
         ctx.drawImage(logoImg, canvas.width - logoWidth - margin, canvas.height - logoHeight - margin, logoWidth, logoHeight);
@@ -223,6 +292,7 @@
         currentFilename = data.filename;
       } catch (e) { console.error(e); }
     }
+
     async function sendToLive() {
       resetIdleTimer();
       if (!currentFilename) return alert("Préparation en cours, réessayez dans 1 seconde.");
@@ -257,6 +327,7 @@
         liveBtn.disabled = false;
       }
     }
+
     function openQrModal(type) {
       resetIdleTimer();
       const qrContainer = document.getElementById('qrcode');
@@ -273,10 +344,6 @@
         document.getElementById('qrTitle').innerText = "Partager sur Messenger";
         document.getElementById('qrDesc').innerText = "Scannez avec l'appareil photo de votre téléphone.";
         targetUrl = `fb-messenger://share/?link=${encodeURIComponent(currentPhotoUrl)}`;
-      } else {
-        document.getElementById('qrTitle').innerText = "Diffusion Live";
-        document.getElementById('qrDesc').innerText = "Scannez pour accéder au mur d'images en direct.";
-        targetUrl = LIVE_STREAM_URL;
       }
 
       const qrImg = document.createElement('img');
@@ -289,6 +356,7 @@
     function closeModals() {
       resetIdleTimer();
       document.getElementById('qrModal').classList.add('hidden');
+      document.getElementById('framesModal').classList.add('hidden');
     }
 
     function startIdleTimer() {
