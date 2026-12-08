@@ -63,7 +63,7 @@ app.post('/send-to-live', async (req, res) => {
     const blob = new Blob([fileBuffer], { type: 'image/jpeg' });
     formData.append('photos', blob, filename);
 
-    const response = await fetch('https://diaporama-djjofo.onrender.com', {
+    const response = await fetch('https://diaporama-djjofo.onrender.com/upload', {
       method: 'POST',
       body: formData
     });
