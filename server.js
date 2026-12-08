@@ -40,7 +40,7 @@ app.get('/login', (req, res) => {
   const url = oauth2Client.generateAuthUrl({
     access_type: 'offline',
     prompt: 'consent',
-    scope: ['https://googleapis.com']
+    scope: ['https://www.' + 'googleapis.' + 'com/auth/photoslibrary.appendonly']
   });
   res.redirect(url);
 });
