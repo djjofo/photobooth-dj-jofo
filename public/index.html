@@ -74,7 +74,7 @@
     <div class="controls">
       <button class="btn btn-download" onclick="openQrModal('download')">📱 Télécharger</button>
       <button class="btn btn-messenger" onclick="openQrModal('messenger')">💬 Messenger</button>
-      <button class="btn btn-live" onclick="openQrModal('live')">📺 Live!</button>
+      <button class="btn btn-live" id="liveBtn" onclick="sendToLive()">📺 Live!</button>
       <button class="btn btn-new" onclick="resetBooth()">🔄 Prendre une nouvelle photo</button>
     </div>
   </div>
@@ -102,7 +102,7 @@
   <canvas id="canvas" class="hidden"></canvas>
   <script>
     const LIVE_STREAM_URL = "https://diaporama-djjofo.onrender.com/upload.html";
-    let currentPhotoUrl = "", idleTimer = null, confirmTimer = null, isFlashEnabled = true;
+    let currentPhotoUrl = "", currentFilename = "", idleTimer = null, confirmTimer = null, isFlashEnabled = true;
 
     const video = document.getElementById('video');
     const canvas = document.getElementById('canvas');
