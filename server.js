@@ -1,6 +1,7 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const QRCode = require('qrcode');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -13,6 +14,20 @@ if (!fs.existsSync(photosDir)) {
 app.use(express.json({ limit: '15mb' }));
 app.use(express.static('public'));
 
+// Route interne qui génère l'image PNG du Code QR directement depuis votre serveur
+app.get('/qr', async (req, res) => {
+  const text = req.query.text;
+  if (!text) return res.status(400).send('Texte manquant');
+
+  try {
+    res.setHeader('Content-Type', 'image/png');
+    await QRCode.toFileStream(res, text, { width: 250, margin: 1 });
+  } catch (err) {
+    res.status(500).send('Erreur QR');
+  }
+});
+
+// Sauvegarde de la photo et création du lien public
 app.post('/upload', (req, res) => {
   const { image } = req.body;
   if (!image) return res.status(400).json({ error: 'Image manquante' });
