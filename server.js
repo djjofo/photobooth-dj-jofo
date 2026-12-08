@@ -27,8 +27,8 @@ app.post('/upload', (req, res) => {
   if (!image) return res.status(400).json({ error: 'Image manquante' });
 
   const base64Data = image.replace(/^data:image\/jpeg;base64,/, '');
-  const filename = `photo_${Date.now()}.jpg`;
-  const filePath = path.join(photosDir, filename);
+  const dateStr = new Date().toLocaleString('sv-SE', { timeZone: 'America/Toronto' }).replace(' ', '_').replace(/:/g, '-');
+  const filename = `photobooth_${dateStr}.jpg`;
 
   fs.writeFile(filePath, base64Data, 'base64', (err) => {
     if (err) return res.status(500).json({ error: 'Erreur de sauvegarde' });
@@ -51,7 +51,7 @@ app.post('/send-email', async (req, res) => {
       to: email,
       subject: 'Votre photo souvenir !',
       text: 'Merci de votre visite ! Voici votre photo en pièce jointe.',
-      attachments: [{ filename: 'ma-photo.jpg', path: filePath }]
+      attachments: [{ filename: filename, path: filePath }]
     });
     res.json({ success: true });
   } catch (error) {
