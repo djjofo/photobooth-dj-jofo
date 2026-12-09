@@ -347,15 +347,7 @@
 
       const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
       document.getElementById('previewImg').src = dataUrl;
-
-      // Sauvegarde locale datée
-      const now = new Date();
-      const dateStr = now.toLocaleDateString('fr-CA') + '_' + now.toTimeString().slice(0,8).replace(/:/g, '-');
-      const link = document.createElement('a');
-      link.download = `photobooth_${dateStr}.jpg`;
-      link.href = dataUrl;
-      link.click();
-
+   
       document.getElementById('cameraScreen').classList.add('hidden');
       document.getElementById('shareScreen').classList.remove('hidden');
       startIdleTimer();
