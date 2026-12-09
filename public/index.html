@@ -149,11 +149,13 @@
     // LISTE DE VOS CADRES (Ajoutez-en autant que vous voulez)
     // ========================================================
     const CADRES = [
-      { name: "Aucun cadre", src: "", photos: 1 },
+      { name: "Aucun cadre", src: "", photos: 1, layout: "vertical" },
       { name: "Noël-Vertical", src: "/cadre0.png", photos: 1, layout: "vertical" },
       { name: "Noël-vertical (3 photos)", src: "/cadre1.png", photos: 3, layout: "vertical" },
       { name: "Noël-horizontal (3 photos)", src: "/cadre2.png", photos: 3, layout: "horizontal" },
-      { name: "Vertical(3 photos)", src: "/cadre3.png", photos: 3 }
+      { name: "Vertical(3 photos)", src: "/cadre3.png", photos: 3, layout: "vertical" }
+      { name: "Horizontal (3 photos)", src: "/cadre4.png", photos: 3, layout: "horizontal" },
+      { name: "Horizontal", src: "/cadre5.png", photos: 1, layout: "horizontal" },
     ];
     const LIVE_STREAM_URL = "https://diaporama-djjofo.onrender.com/";
     let currentPhotoUrl = "", currentFilename = "", selectedCadre = CADRES[0];
@@ -313,19 +315,10 @@
 
     async function finalizeMontage(poses) {
       const ctx = canvas.getContext('2d');
+      const isHorizontal = selectedCadre.layout === "horizontal";
 
-       if (poses.length === 3 && selectedCadre.layout === "vertical") {
-        // Bandelette verticale 1080x1920 : 3 photos empilées du haut vers le bas
-        canvas.width = 1080;
-        canvas.height = 1920;
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, 1080, 1920);
-
-        drawCover(ctx, poses[0], 40, 40, 1000, 520);    // Photo 1 (Haut)
-        drawCover(ctx, poses[1], 40, 600, 1000, 520);   // Photo 2 (Milieu)
-        drawCover(ctx, poses[2], 40, 1160, 1000, 520);  // Photo 3 (Bas)
-      } else if (poses.length === 3) {
-        // Montage horizontal 1920x1080 : 3 photos côte à côte
+      if (poses.length === 3 && isHorizontal) {
+        // 1. HORIZONTAL - 3 POSES CÔTE À CÔTE (1920 x 1080 px)
         canvas.width = 1920;
         canvas.height = 1080;
         ctx.fillStyle = "#ffffff";
@@ -334,11 +327,29 @@
         drawCover(ctx, poses[0], 30, 140, 600, 800);    // Photo 1 (Gauche)
         drawCover(ctx, poses[1], 660, 140, 600, 800);   // Photo 2 (Centre)
         drawCover(ctx, poses[2], 1290, 140, 600, 800);  // Photo 3 (Droite)
+
+      } else if (poses.length === 3 && !isHorizontal) {
+        // 2. VERTICAL - 3 POSES EMPILÉES (1080 x 1920 px)
+        canvas.width = 1080;
+        canvas.height = 1920;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, 1080, 1920);
+
+        drawCover(ctx, poses[0], 40, 40, 1000, 520);    // Photo 1 (Haut)
+        drawCover(ctx, poses[1], 40, 600, 1000, 520);   // Photo 2 (Milieu)
+        drawCover(ctx, poses[2], 40, 1160, 1000, 520);  // Photo 3 (Bas)
+
+      } else if (poses.length === 1 && isHorizontal) {
+        // 3. HORIZONTAL - 1 POSE (1920 x 1080 px)
+        canvas.width = 1920;
+        canvas.height = 1080;
+        drawCover(ctx, poses[0], 0, 0, 1920, 1080);
+
       } else {
-        // Montage 1 photo plein écran
-        canvas.width = poses[0].width;
-        canvas.height = poses[0].height;
-        ctx.drawImage(poses[0], 0, 0);
+        // 4. PAR DÉFAUT (SANS CADRE OU CADRE VERTICAL) - 1 POSE VERTICALE (1080 x 1920 px)
+        canvas.width = 1080;
+        canvas.height = 1920;
+        drawCover(ctx, poses[0], 0, 0, 1080, 1920);
       }
 
       // Superposer le cadre PNG transparent
