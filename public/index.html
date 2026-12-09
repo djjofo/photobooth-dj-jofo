@@ -34,13 +34,13 @@
 
     #liveLogo {
       position: absolute;
-      bottom: calc(35px + env(safe-area-inset-bottom));
-      right: calc(25px + env(safe-area-inset-right));
+      bottom: 25px;
+      right: 20px;
       width: 75px;
       height: auto;
       pointer-events: none;
-      z-index: 15;
-      filter: drop-shadow(0 2px 6px rgba(0,0,0,0.7));
+      z-index: 30;
+      filter: drop-shadow(0 2px 6px rgba(0,0,0,0.8));
     }
 
     #countdownOverlay {
@@ -71,8 +71,20 @@
     #captureBtn:disabled { opacity: 0.5; cursor: not-allowed; }
 
     .controls {
-      position: absolute; bottom: 30px; display: flex; gap: 15px; flex-wrap: wrap; justify-content: center;
-      background: rgba(0,0,0,0.65); padding: 18px; border-radius: 20px; backdrop-filter: blur(8px); z-index: 20;
+      position: absolute;
+      bottom: calc(15px + env(safe-area-inset-bottom));
+      left: 15px;
+      right: 15px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 12px 15px;
+      border-radius: 18px;
+      backdrop-filter: blur(8px);
+      z-index: 20;
+    }
     }
     .btn { padding: 16px 24px; font-size: 19px; font-weight: 600; border: none; border-radius: 12px; cursor: pointer; color: white; }
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
