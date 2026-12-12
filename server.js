@@ -152,8 +152,11 @@ app.post('/send-to-live', async (req, res) => {
     const blob = new Blob([fileBuffer], { type: 'image/jpeg' });
     formData.append('photos', blob, filename);
 
-    const response = await fetch('https://onrender.com', {
+    const response = await fetch('https://diaporama-djjofo.onrender.com/upload', {
       method: 'POST',
+      headers: {
+        'User-Agent': 'Photobooth-DJ-Jofo/1.0'
+      },
       body: formData
     });
 
