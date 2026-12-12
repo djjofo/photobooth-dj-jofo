@@ -277,7 +277,7 @@ video {
      async function initCamera() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ 
-      video: { facingMode: "user", aspectRatio: { ideal: 9 / 16 } }, 
+      video: { facingMode: "user" }, 
       audio: false 
     });
     video.srcObject = stream;
