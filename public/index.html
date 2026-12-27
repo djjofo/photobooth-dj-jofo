@@ -418,10 +418,10 @@
         drawCover(ctx, poses[0], 0, 0, 1920, 1080);
 
       } else {
-        // Montage 1 photo en portrait 9:16 (1080 x 1920)
-        canvas.width = 1080;
-        canvas.height = 1920;
-        drawCover(ctx, poses[0], 0, 0, 1080, 1920);
+        // Photo 1 pose au format natif de la caméra (4:3 sur iPad, aucun rognage)
+        canvas.width = poses[0].width;
+        canvas.height = poses[0].height;
+        ctx.drawImage(poses[0], 0, 0);
       }
 
       // Superposer le cadre PNG transparent
