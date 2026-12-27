@@ -292,19 +292,21 @@
       flashToggleBtn.classList.toggle('off', !isFlashEnabled);
     }
      async function initCamera() {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ 
-  video: { 
-    facingMode: "user", 
-    aspectRatio: { ideal: 9 / 16 } 
-  }
-});
-    video.srcObject = stream;
-    await video.play();
-  } catch (err) {
-    alert("Erreur caméra : " + err.message);
-  }
-}
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+          video: { 
+            facingMode: "user",
+            width: { ideal: 1080 },
+            height: { ideal: 1440 }
+          }, 
+          audio: false 
+        });
+        video.srcObject = stream;
+        await video.play();
+      } catch (err) {
+        alert("Erreur caméra : " + err.message);
+      }
+    }
     
     // Fonction utilitaire pour lancer un compte à rebours
     function runCountdown(seconds, label = "") {
